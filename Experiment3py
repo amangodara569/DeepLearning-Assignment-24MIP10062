@@ -1,0 +1,263 @@
+
+# ============================================================
+# EXPERIMENT 3: HOUSE PRICE PREDICTION USING ANN
+# ============================================================
+
+# 1. IMPORT LIBRARIES
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import tensorflow as tf
+
+from sklearn.datasets import fetch_california_housing
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+# 2. LOAD CALIFORNIA HOUSING DATASET
+
+housing = fetch_california_housing(as_frame=True)
+
+X = housing.data
+y = housing.target
+
+print("Dataset loaded successfully!")
+
+print("\nFirst five records:")
+print(X.head())
+
+print("\nDataset shape:", X.shape)
+print("Target shape:", y.shape)
+
+print("\nFeature names:")
+print(X.columns.tolist())
+
+# 3. DATA PREPROCESSING
+
+# Check missing values
+print("\nMissing values:")
+print(X.isnull().sum())
+
+# Convert target into NumPy array
+y = y.values
+
+# 4. SPLIT DATASET INTO TRAINING AND TESTING
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+print("\nTraining samples:", X_train.shape[0])
+print("Testing samples:", X_test.shape[0])
+
+# 5. FEATURE SCALING
+
+scaler_X = StandardScaler()
+
+X_train = scaler_X.fit_transform(X_train)
+X_test = scaler_X.transform(X_test)
+
+# Scale target values for stable ANN training
+scaler_y = StandardScaler()
+
+y_train = scaler_y.fit_transform(
+    y_train.reshape(-1, 1)
+)
+
+y_test_original = y_test.copy()
+
+y_train = y_train.flatten()
+
+print("\nFeature scaling completed!")
+
+# 6. BUILD ANN MODEL
+
+model = tf.keras.Sequential([
+
+    # Input layer and first hidden layer
+    tf.keras.layers.Input(shape=(X_train.shape[1],)),
+
+    tf.keras.layers.Dense(64, activation='relu'),
+
+    # Second hidden layer
+    tf.keras.layers.Dense(32, activation='relu'),
+
+    # Output layer for regression
+    tf.keras.layers.Dense(1, activation='linear')
+
+])
+
+# 7. COMPILE MODEL
+
+model.compile(
+    optimizer='adam',
+    loss='mean_squared_error',
+    metrics=['mean_absolute_error']
+)
+
+model.summary()
+
+# 8. TRAIN ANN MODEL
+
+history = model.fit(
+    X_train,
+    y_train,
+    epochs=100,
+    batch_size=32,
+    validation_split=0.2,
+    verbose=1
+)
+
+# 9. PREDICT HOUSE PRICES
+
+predictions_scaled = model.predict(X_test)
+
+# Convert predictions back to original target scale
+predictions = scaler_y.inverse_transform(
+    predictions_scaled
+).flatten()
+
+# Convert target and predictions into dollars
+actual_prices = y_test_original * 100000
+predicted_prices = predictions * 100000
+
+# 10. EVALUATE MODEL USING MAE AND RMSE
+
+mae = mean_absolute_error(
+    actual_prices,
+    predicted_prices
+)
+
+mse = mean_squared_error(
+    actual_prices,
+    predicted_prices
+)
+
+rmse = np.sqrt(mse)
+
+print("\n========== MODEL EVALUATION ==========")
+
+print("Mean Absolute Error (MAE): $", round(mae, 2))
+
+print("Mean Squared Error (MSE):", round(mse, 2))
+
+print("Root Mean Squared Error (RMSE): $", round(rmse, 2))
+
+# 11. COMPARE ACTUAL AND PREDICTED PRICES
+
+comparison = pd.DataFrame({
+
+    'Actual Price ($)': actual_prices[:10],
+
+    'Predicted Price ($)': predicted_prices[:10]
+
+})
+
+print("\nActual vs Predicted House Prices:")
+print(comparison.round(2))
+
+# 12. VISUALIZE ACTUAL VS PREDICTED PRICES
+
+plt.figure(figsize=(8, 6))
+
+plt.scatter(
+    actual_prices,
+    predicted_prices,
+    alpha=0.4
+)
+
+# Ideal prediction line
+minimum = min(actual_prices.min(), predicted_prices.min())
+maximum = max(actual_prices.max(), predicted_prices.max())
+
+plt.plot(
+    [minimum, maximum],
+    [minimum, maximum],
+    'r--',
+    label='Perfect Prediction'
+)
+
+plt.xlabel("Actual House Prices ($)")
+plt.ylabel("Predicted House Prices ($)")
+
+plt.title("Actual vs Predicted House Prices")
+
+plt.legend()
+plt.grid()
+plt.show()
+
+# 13. PLOT TRAINING AND VALIDATION LOSS
+
+plt.figure(figsize=(10, 5))
+
+plt.plot(
+    history.history['loss'],
+    label='Training Loss'
+)
+
+plt.plot(
+    history.history['val_loss'],
+    label='Validation Loss'
+)
+
+plt.title("ANN Training and Validation Loss")
+
+plt.xlabel("Epochs")
+plt.ylabel("Mean Squared Error")
+
+plt.legend()
+plt.grid()
+plt.show()
+
+# 14. CUSTOM HOUSE PRICE PREDICTION
+
+def predict_house_price(features):
+
+    # Convert input into a 2D array
+    features = np.array(features).reshape(1, -1)
+
+    # Scale input features
+    features_scaled = scaler_X.transform(features)
+
+    # Predict scaled house value
+    prediction_scaled = model.predict(
+        features_scaled,
+        verbose=0
+    )
+
+    # Convert to original scale
+    prediction = scaler_y.inverse_transform(
+        prediction_scaled
+    )[0][0]
+
+    # Convert into dollars
+    price = prediction * 100000
+
+    print("\nPredicted House Price: $", round(price, 2))
+
+
+# Example input:
+# Feature order:
+# MedInc, HouseAge, AveRooms, AveBedrms,
+# Population, AveOccup, Latitude, Longitude
+
+sample_house = [
+    5.0,       # Median Income
+    25.0,      # House Age
+    6.0,       # Average Rooms
+    1.0,       # Average Bedrooms
+    1000.0,    # Population
+    3.0,       # Average Occupancy
+    34.05,     # Latitude
+    -118.25    # Longitude
+]
+
+predict_house_price(sample_house)
+
+# ============================================================
+# EXPERIMENT COMPLETED
+# ============================================================
